@@ -708,6 +708,11 @@ button,select,input,textarea{touch-action:manipulation}input,select,textarea{fon
     #kayakalpPage #kkSt{text-align:left;}
   }
   .dmy-wrap{position:relative;display:block;flex:1 1 160px;min-width:120px;}
+  .meta-label-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:0 0 4px 0;}
+  .meta-label-row label{font-size:12.5px;opacity:.9;}
+  .meta-reset{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.14);color:#fff;font:600 12.5px var(--sans);cursor:pointer;line-height:1.2;}
+  .meta-reset span{font-size:15px;line-height:1;}
+  .meta-reset:hover,.meta-reset:focus-visible{background:rgba(255,255,255,.28);outline:none;}
   .meta-date{flex:1 1 160px;min-width:120px;display:flex;flex-direction:column;gap:3px;}
   .meta-date>label{font-size:11.5px;font-weight:600;color:#fdece0;line-height:1.2;}
   .meta-date>.dmy-wrap{flex:none;width:100%;min-width:0;}
@@ -732,7 +737,7 @@ button,select,input,textarea{touch-action:manipulation}input,select,textarea{fon
     </div>
     <div class="comp-switch" id="compSwitch"><button type="button" class="comp on" id="compNQAS">NQAS</button><button type="button" class="comp" id="compKK">Kayakalp</button><button type="button" class="comp" id="compDash" title="Dashboard" style="display:none">Dashboard</button></div>
     <div class="assess-type-row" style="margin-top:12px;display:block;width:100%;">
-      <label for="metaAssessmentType" style="font-size:12.5px;opacity:.9;display:block;width:100%;margin:0 0 4px 0;">Assessment type</label>
+      <div class="meta-label-row"><label for="metaAssessmentType">Assessment type</label><button type="button" id="btnResetHeader" class="meta-reset" title="Reset Assessment type, Facility type, District, Block, Facility, Assessors and Dates" aria-label="Reset assessment details"><span aria-hidden="true">&#8634;</span> Reset</button></div>
       <select id="metaAssessmentType" aria-label="Select Assessment Type">
         <option value="">Assessment type…</option>
         <option value="Self">Self</option>
@@ -751,9 +756,9 @@ button,select,input,textarea{touch-action:manipulation}input,select,textarea{fon
     <div class="facility-tabs" id="facilityTabs" style="display:none"></div>
     <p style="margin:8px 0 0;font-size:11.5px;opacity:.85;">Orange badge on a checkpoint = Assessment Method — <strong>OB</strong> Observation, <strong>SI</strong> Staff Interview, <strong>PI</strong> Patient Interview, <strong>RR</strong> Record Review.</p>
     <div class="meta-row">
-      <select id="metaDistrictSel"><option value="">District…</option></select>
-      <select id="metaBlockSel" disabled><option value="">Block…</option></select>
-      <input type="text" id="metaFacilitySel" list="metaFacilityList" placeholder="Facility / Sub-centre… (type to search)" autocomplete="off" disabled>
+      <div class="meta-date"><label for="metaDistrictSel">District</label><select id="metaDistrictSel"><option value="">District…</option></select></div>
+      <div class="meta-date"><label for="metaBlockSel">Block</label><select id="metaBlockSel" disabled><option value="">Block…</option></select></div>
+      <div class="meta-date"><label for="metaFacilitySel">Facility</label><input type="text" id="metaFacilitySel" list="metaFacilityList" placeholder="Facility / Sub-centre… (type to search)" autocomplete="off" disabled></div>
       <datalist id="metaFacilityList"></datalist>
       <input type="text" id="metaAssessor1" placeholder="Assessor 1 name">
       <input type="text" id="metaDesig1" placeholder="Assessor 1 designation">
@@ -3361,6 +3366,33 @@ async function freshForm(){
   qatToast(isKK?'New blank Kayakalp entry ready. Choose Assessment type, District, Block, Facility and checklist.':'New blank entry ready. Choose Assessment type, Facility type, District, Block and Facility.','ok');
 }
 const newB=$('compNew'); if(newB)newB.onclick=freshForm;
+/* "↺ Reset" (header bar): clears Assessment type, Facility type, District, Block, Facility, Assessors (+designations) and dates. Saved answers are NOT erased (use "+ New entry" for that); unsaved changes are offered for saving first. */
+async function resetHeader(){
+  const kk=$('compKK'), isKK=!!(kk&&kk.classList.contains('on'));
+  if(isKK){
+    if(window.qatKk&&window.qatKk.isDirty&&window.qatKk.isDirty()){
+      const c=await qatAsk3(); if(c==='stay')return;
+      if(c==='save'){ if(!(await window.qatKk.save())){alert('Your changes could not be saved to the cloud (offline?). Try again once online.');return;} }
+      else window.qatKk.clear();
+    }
+  }else if(!(await unsavedGate()))return;
+  applying=true;
+  try{
+    const set=(i,v)=>{const e=$(i); if(e&&!e.disabled)e.value=v;};
+    set('metaAssessmentType',''); set('gdAssessmentType','');
+    if(!isKK){currentFacility=''; const fd=$('facilityDropdown'); if(fd)fd.value='';}
+    const ds=$('metaDistrictSel'); if(ds&&!ds.disabled){ds.value='';ds.dispatchEvent(new Event('change',{bubbles:true}));}   /* also resets block + facility lists */
+    const bs=$('metaBlockSel'); if(bs&&!bs.disabled){bs.value='';bs.dispatchEvent(new Event('change',{bubbles:true}));}
+    const fs=$('metaFacilitySel'); if(fs&&!fs.disabled){fs.value='';$('metaFacilityName').value='';}
+    ['metaFacilityName','metaDistrict','metaBlock'].forEach(i=>{const e=$(i); if(e&&!(i==='metaDistrict'&&ds&&ds.disabled)&&!(i==='metaBlock'&&bs&&bs.disabled)&&!(i==='metaFacilityName'&&fs&&fs.disabled))e.value='';});
+    ['metaStartDate','metaEndDate','metaAssessor1','metaAssessor2','metaDesig1','metaDesig2','gdFacilityName','gdFacilityType','gdDistrict','gdBlock','gdStartDate','gdEndDate','gdAssessor1','gdAssessor2','gdDesig1','gdDesig2'].forEach(i=>set(i,''));
+    const at=$('metaAssessmentType'); if(at)at.dispatchEvent(new Event('change',{bubbles:true}));
+    renderAll(); if(typeof updateAssessorFields==='function')updateAssessorFields(); if(typeof buildSummaryPage==='function')buildSummaryPage();
+  }finally{applying=false;}
+  clearTimeout(timer); dirty=false; lastKey=''; setStatus('idle');
+  qatToast('Details reset. Choose Assessment type, Facility type, District, Block and Facility.','ok');
+}
+const rstB=$('btnResetHeader'); if(rstB)rstB.onclick=resetHeader;
 window.qatCloud={api:(a,p)=>api(a,p),profile:()=>profile,canSync:()=>!!(profile&&ident()),openRec,nSum,forget};
 const dashB=$('compDash');if(dashB)dashB.onclick=()=>{if(window.qatDashboard)window.qatDashboard.open();};
 
